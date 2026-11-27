@@ -28,36 +28,44 @@ MODEL_PATH = os.path.join(OUTPUT_PATH,"models", EXPERIMENT)
 RESULTS_PATH = os.path.join(OUTPUT_PATH, "experiments", EXPERIMENT)
 
 # Number of Models to test
-N_test = 100
+N_test = 5
 # ========== TF CONFIGURATION ==========
 os.environ["DDE_BACKEND"] = "pytorch"
 os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
-os.environ["CUDA_VISIBLE_DEVICES"] = "5"
+os.environ["CUDA_VISIBLE_DEVICES"] = "0"
 import deepxde as dde
 
 # ========== DATA LOADING ==========
 def get_data(path):
-    train = np.load(os.path.join(path, "train.npz"))
-    val = np.load(os.path.join(path,"val.npz"))
+    print(f"[DATA] Loading data from {path}")
+    with np.load(os.path.join(path, "train.npz")) as data:
+            y_train = data["y_train"].astype(np.float32)            
+            X_train = (
+                data["X_train2"].astype(np.float32),
+                data["X_train0"].astype(np.float32),
+                data["X_train1"].astype(np.float32),
+            )
 
-    X_train = (train["X_train0"].astype(np.float32), train["X_train1"]).astype(np.float32)
-    y_train = train["y_train"].astype(np.float32)
+    with np.load(os.path.join(path, "val.npz")) as data:
+            x_val = (
+                data["X_val2"].astype(np.float32),
+                data["X_val0"].astype(np.float32),
+                data["X_val1"].astype(np.float32),
+            )
+            y_val = data["y_val"].astype(np.float32)
 
-    x_val = (val["X_val0"].astype(np.float32), val["X_val1"]).astype(np.float32)
-    y_val = val["y_val"].astype(np.float32)
-
-    print(f"[DATA] X_train shapes: {X_train[0].shape}, {X_train[1].shape}")
+    print(f"[DATA] X_train shapes: {X_train[2].shape}, {X_train[0].shape}, {X_train[1].shape}")
     print(f"[DATA] y_train shape: {y_train.shape}")
-    print(f"[DATA] X_val shapes: {x_val[0].shape}, {x_val[1].shape}")
+    print(f"[DATA] X_val shapes: {x_val[2].shape}, {x_val[0].shape}, {x_val[1].shape}")
     print(f"[DATA] y_val shape: {y_val.shape}")
 
     data = FullCartesianProd(X_train=X_train, y_train=y_train, X_test=x_val, y_test=y_val)
     
-    y_test = np.load(os.path.join(REF_PATH, "yref_test.npy"))[:N_test+1] 
+    y_test = np.load(os.path.join(REF_PATH, "yref_test.npy"))[:,:N_test+1] 
     x_test = np.load(os.path.join(REF_PATH, "xref_test.npy"))[:N_test+1] 
     
-    if y_test.ndim == 3:
-        y_test = y_test.reshape(1,-1, 100, 100)
+    if y_test.ndim == 4:
+        y_test = y_test.reshape(10,1,-1, 100, 100)
     if x_test.ndim == 2:
         x_test = x_test.reshape(1,100,100)
 
@@ -78,7 +86,7 @@ def get_model_name(checkpoint_file):
 def get_model_architecture(problem, config):
     m = 100*100
     dim_x = 3
-    dim_loc = 10
+    dim_loc = 2
     layer_size = config["layer_sizes"]
     num_layers = config["num_layers"]
     branch_net1 = [dim_loc] + [layer_size//2] * (num_layers//2) + [layer_size]# branch1 is smaller than branch2
@@ -127,7 +135,6 @@ def safe_predict(model, x, batch_size_0=100, batch_size_1=3920000):
     return np.hstack(y_pred), total_time
 
 def prepare_input_data(xref, is_cartesian, shapes=(1000,100,100)):
-    speedwave = xref.reshape(-1, 1)
     t_range, x_range, z_range = np.arange(shapes[0]), np.arange(shapes[1]), np.arange(shapes[2])
     tt, xx, zz = np.meshgrid(t_range, x_range, z_range, indexing='ij')
     locations = np.column_stack((tt.ravel(), xx.ravel(), zz.ravel()))
@@ -135,17 +142,21 @@ def prepare_input_data(xref, is_cartesian, shapes=(1000,100,100)):
     #scaler_wave_loc = joblib.load(os.path.join(SCALER_DIR, "scaler_wave_loc.pkl")) ya no se usa
     scaler_speed = joblib.load(os.path.join(SCALER_DIR, "scaler_velmodel.pkl"))
     locations = locations.astype(np.float32)#/ np.max(locations, axis=0)
-    speedwave = scaler_speed.transform(speedwave).reshape(xref.shape[0],-1)
+    vel_models = scaler_speed.transform(xref.reshape(-1, 1)).reshape(xref.shape[0],-1)
     
     total_points = locations.shape[0]
     if not is_cartesian:
-        speedwave = np.tile(speedwave, (1, total_points)).T
+        vel_models = np.tile(vel_models, (1, total_points)).T
     else:
       pass
-
-    print(f"[INPUT] Speedwave shape: {speedwave.shape}")
+    nz, nx = shapes[-2], shapes[-1]
+    Ix0 = np.arange(0, nz, 10) + 5
+    Iz0 = np.ones_like(Ix0)
+    source_locs = np.column_stack((Ix0.reshape(-1, 1), Iz0.reshape(-1, 1)))
+    print(f"[INPUT] Speedwave shape: {vel_models.shape}")
     print(f"[INPUT] Locations shape: {locations.shape}")
-    return (speedwave, locations)
+    print(f"[INPUT] Source locations shape: {source_locs.shape}")
+    return (vel_models, locations, source_locs)
 
 def prepare_output_data(y_ref, is_cartesian):
   if NORMALIZE_BY == "by_sample":
@@ -169,8 +180,8 @@ def main():
     print(f"[INFO] Found {len(model_dirs)} model directories.")
     
     print("[INFO] Loading data...")
-    data, y_test, x_test = get_data(DATA_PATH)        
-    x_test = prepare_input_data(x_test, is_cartesian=True, shapes=y_test[0,:,:,:].shape)
+    data, y_test, x_test = get_data(DATA_PATH)       
+    x_test = prepare_input_data(x_test, is_cartesian=True, shapes=y_test[:,0,:,:,:].shape)
     y_test = prepare_output_data(y_test, is_cartesian=True)
     
     for n, model_dir in enumerate(model_dirs[:]):
@@ -190,7 +201,7 @@ def main():
         # Clear TensorFlow session to reset the graph
         #tf.keras.backend.clear_session() #TODO: borrar esto si no se va usar mas tensorflow
 
-        model_name = get_model_name(os.path.join(MODEL_P_PATH, "checkpoint"))
+        model_name = "model.ckpt-100000.pt"#get_model_name(os.path.join(MODEL_P_PATH, "checkpoint"))
         print("="*100)
         print(f"[INFO] Problem type: {problem}")
         print(f"[INFO] Model checkpoint: {model_name}")
@@ -198,10 +209,12 @@ def main():
 
         print("[INFO] Building model architecture...")
         config = get_model_config(MODEL_P_PATH)
+        print(f"[INFO] Model configuration: {config}")
         net = get_model_architecture(problem, config)
         model = dde.Model(data, net) #TODO: Como compilar el modelo sin tener que cargar data(?)
         model.compile(config["optimizer"], lr=config["lr"],loss="MSE", metrics=[mean_squared_error_outlier]) #TODO: mse o parametrizar
         model.restore(os.path.join(MODEL_P_PATH, model_name), verbose=1)
+        exit()
 
         print("="*100)
         print("[INFO] Running prediction...")
