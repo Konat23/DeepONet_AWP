@@ -108,31 +108,92 @@ def get_model_config(path):
     config = json.load(f)
   return config
 
-def safe_predict(model, x, batch_size_0=100, batch_size_1=3920000): 
-    y_pred = []
-    
-    print(f"[RUN] Using manual batch sizes: x0={batch_size_0}, x1={batch_size_1}")
-    
+def safe_predict(
+    model,
+    x,
+    batch_size_source=None,
+    batch_size_speedwave=None,
+    batch_size_locations=None,
+):
+    if batch_size_source is None:
+        batch_size_source = len(x[0])
+    if batch_size_speedwave is None:
+        batch_size_speedwave = len(x[1])
+    if batch_size_locations is None:
+        batch_size_locations = len(x[2])
+    if len(x) != 3:
+        raise ValueError(
+            "Expected inputs in (source locations, speedwaves, locations) order."
+        )
+
+    source_locs, vel_models, locations = x
+    inputs = (source_locs, vel_models, locations)
+    batch_sizes = (
+        batch_size_source,
+        batch_size_speedwave,
+        batch_size_locations,
+    )
+    for name, array in zip(("source locations", "speedwaves", "locations"), inputs):
+        if array.ndim != 2 or array.shape[0] == 0:
+            raise ValueError(
+                f"Each input must be a non-empty 2D array; "
+                f"{name} has shape {array.shape}."
+            )
+    for name, batch_size in zip(
+        ("source locations", "speedwaves", "locations"), batch_sizes
+    ):
+        if not isinstance(batch_size, (int, np.integer)) or batch_size < 1:
+            raise ValueError(
+                f"Batch size for {name} must be a positive integer; got {batch_size!r}."
+            )
+
+    n_sources, n_speedwaves, n_locations = (len(array) for array in inputs)
+    output_shape = (n_sources, n_speedwaves, n_locations)
+    y_pred = None
+
+    print(
+        "[RUN] Using manual batch sizes: "
+        f"sources={batch_size_source}, speedwaves={batch_size_speedwave}, "
+        f"locations={batch_size_locations}"
+    )
+
     start_time = time.time()
     total_combinations = 0
-    
-    for i in range(0, len(x[0]), batch_size_0):
-        x0_batch = x[0][i:i + batch_size_0]
-        
-        for j in range(0, len(x[1]), batch_size_1):
-            x1_batch = x[1][j:j + batch_size_1]
-            
-            X_add = (x0_batch, x1_batch)
-            batch_pred = model.predict(X_add)
-            y_pred.append(batch_pred)
-            
-            current_combinations = len(x0_batch) * len(x1_batch)
-            total_combinations += current_combinations
-            #print(f"[RUN] Batch: {len(x0_batch)}×{len(x1_batch)} = {current_combinations:,} comb. Total: {total_combinations:,}")
-    
+
+    for i in range(0, n_sources, batch_size_source):
+        source_batch = source_locs[i:i + batch_size_source]
+
+        for j in range(0, n_speedwaves, batch_size_speedwave):
+            speedwave_batch = vel_models[j:j + batch_size_speedwave]
+
+            for k in range(0, n_locations, batch_size_locations):
+                locations_batch = locations[k:k + batch_size_locations]
+                batch_inputs = (source_batch, speedwave_batch, locations_batch)
+                batch_pred = np.asarray(model.predict(batch_inputs))
+                expected_shape = (
+                    len(source_batch),
+                    len(speedwave_batch),
+                    len(locations_batch),
+                )
+                if batch_pred.shape != expected_shape:
+                    raise ValueError(
+                        f"Model returned shape {batch_pred.shape}; "
+                        f"expected {expected_shape} for this batch."
+                    )
+
+                if y_pred is None:
+                    y_pred = np.empty(output_shape, dtype=batch_pred.dtype)
+                y_pred[
+                    i:i + len(source_batch),
+                    j:j + len(speedwave_batch),
+                    k:k + len(locations_batch),
+                ] = batch_pred
+
+                total_combinations += int(np.prod(expected_shape))
+
     total_time = time.time() - start_time
     print(f"[RUN] Total: {total_combinations:,} combinations in {total_time:.2f} seconds")
-    return np.hstack(y_pred), total_time
+    return y_pred, total_time
 
 def prepare_input_data(xref, is_cartesian, shapes=(1000,100,100)):
     t_range, x_range, z_range = np.arange(shapes[0]), np.arange(shapes[1]), np.arange(shapes[2])
@@ -156,7 +217,7 @@ def prepare_input_data(xref, is_cartesian, shapes=(1000,100,100)):
     print(f"[INPUT] Speedwave shape: {vel_models.shape}")
     print(f"[INPUT] Locations shape: {locations.shape}")
     print(f"[INPUT] Source locations shape: {source_locs.shape}")
-    return (vel_models, locations, source_locs)
+    return (source_locs, vel_models, locations)
 
 def prepare_output_data(y_ref, is_cartesian):
   if NORMALIZE_BY == "by_sample":
@@ -181,7 +242,9 @@ def main():
     
     print("[INFO] Loading data...")
     data, y_test, x_test = get_data(DATA_PATH)       
-    x_test = prepare_input_data(x_test, is_cartesian=True, shapes=y_test[:,0,:,:,:].shape)
+    x_test = prepare_input_data(
+        x_test, is_cartesian=True, shapes=y_test.shape[2:]
+    )
     y_test = prepare_output_data(y_test, is_cartesian=True)
     
     for n, model_dir in enumerate(model_dirs[:]):
@@ -214,12 +277,23 @@ def main():
         model = dde.Model(data, net) #TODO: Como compilar el modelo sin tener que cargar data(?)
         model.compile(config["optimizer"], lr=config["lr"],loss="MSE", metrics=[mean_squared_error_outlier]) #TODO: mse o parametrizar
         model.restore(os.path.join(MODEL_P_PATH, model_name), verbose=1)
-        exit()
 
         print("="*100)
         print("[INFO] Running prediction...")
         
-        y_pred, total_time = safe_predict(model, x_test, batch_size_0=100, batch_size_1=39_200) 
+        y_pred, total_time = safe_predict(
+            model, x_test, batch_size_locations=40_000
+        )
+        expected_prediction_shape = (
+            y_test.shape[0],
+            y_test.shape[1],
+            int(np.prod(y_test.shape[2:])),
+        )
+        if y_pred.shape != expected_prediction_shape:
+            raise ValueError(
+                f"Prediction shape {y_pred.shape} does not match the target "
+                f"axes; expected {expected_prediction_shape} before reshape."
+            )
         y_pred = y_pred.reshape(y_test.shape)
         print("[INFO] Prediction done")
         print(f"[TIMING] Total prediction time: {total_time:.2f} seconds")
