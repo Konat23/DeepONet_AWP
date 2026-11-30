@@ -28,7 +28,7 @@ MODEL_PATH = os.path.join(OUTPUT_PATH,"models", EXPERIMENT)
 RESULTS_PATH = os.path.join(OUTPUT_PATH, "experiments", EXPERIMENT)
 
 # Number of Models to test
-N_test = 5
+N_test = 100
 # ========== TF CONFIGURATION ==========
 os.environ["DDE_BACKEND"] = "pytorch"
 os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
@@ -61,8 +61,8 @@ def get_data(path):
 
     data = FullCartesianProd(X_train=X_train, y_train=y_train, X_test=x_val, y_test=y_val)
     
-    y_test = np.load(os.path.join(REF_PATH, "yref_test.npy"))[:,:N_test+1] 
-    x_test = np.load(os.path.join(REF_PATH, "xref_test.npy"))[:N_test+1] 
+    y_test = np.load(os.path.join(REF_PATH, "yref_test.npy"))[:,:N_test] 
+    x_test = np.load(os.path.join(REF_PATH, "xref_test.npy"))[:N_test] 
     
     if y_test.ndim == 4:
         y_test = y_test.reshape(10,1,-1, 100, 100)

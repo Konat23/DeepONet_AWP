@@ -6,7 +6,6 @@ import sys
 import time
 import os
 from functools import wraps
-from skimage.metrics import structural_similarity as ssim_2d
 from scipy.ndimage import gaussian_filter
 
 import numpy as np
@@ -61,9 +60,15 @@ def sorting_key(name):
     return (size, layers)
 
 def mean_squared_error_outlier(y_true, y_pred):
-    error = np.ravel((y_true - y_pred) ** 2)
-    error = np.sort(error)[: -len(error) // 1000]
-    return np.mean(error)
+    y_true, y_pred = np.broadcast_arrays(y_true, y_pred)
+    error = np.empty(y_true.shape, dtype=np.result_type(y_true, y_pred))
+    np.subtract(y_true, y_pred, out=error)
+    np.square(error, out=error)
+    error = error.reshape(-1)
+    kept_elements = error.size + (-error.size // 1000)
+    if kept_elements:
+        error.partition(kept_elements - 1)
+    return np.mean(error[:kept_elements])
 
 def mean_squared_error(y_true, y_pred):
     error = np.ravel((y_true - y_pred) ** 2)
@@ -81,6 +86,7 @@ def ssim_3d(volume1, volume2, dynamic_range=None, win_size=7, gaussian_weights=T
     Returns:
         float: Valor SSIM promedio (similaridad estructural).
     """
+    from skimage.metrics import structural_similarity as ssim_2d
     if volume1.shape != volume2.shape:
         raise ValueError("Los volúmenes deben tener las mismas dimensiones.")
     
