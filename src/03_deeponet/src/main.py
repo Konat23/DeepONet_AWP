@@ -204,7 +204,7 @@ def write_hyperparameters(
 
 def main():
     start_time = f"{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
-    N_TRAIN = 1 # 320, None
+    N_TRAIN = 100 # 320, None
     N_POINTS = 2**16 # 65536
     N_LOCS = 10
     m = 100*100
@@ -214,15 +214,16 @@ def main():
     dim_x = 3
     optimizer = "adam"
     lr = 0.001
-    batch_size = 2**15
+    batch_size = 2**12
     activation = "relu"
     initializer = "Glorot normal" 
     dropout = 0
     layer_size = 600
     num_layers = 10
-    branch_net1 = [dim_loc] + [layer_size//2] * (num_layers//2) + [layer_size]# branch1 is smaller than branch2
-    branch_net2 = [m] + [layer_size] * num_layers + [layer_size]
-    trunk_net = [dim_x] + [layer_size] * num_layers
+    latent_size = 600
+    branch_net1 = [dim_loc] + [layer_size] * (num_layers) + [latent_size]
+    branch_net2 = [m] + [layer_size] * num_layers + [latent_size]
+    trunk_net = [dim_x] + [layer_size] * num_layers + [latent_size]
     net = MIONetFullCartesianProd(
         branch_net1,
         branch_net2,

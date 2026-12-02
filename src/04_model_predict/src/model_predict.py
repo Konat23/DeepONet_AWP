@@ -263,7 +263,7 @@ def main():
         # Clear TensorFlow session to reset the graph
         #tf.keras.backend.clear_session() #TODO: borrar esto si no se va usar mas tensorflow
 
-        model_name =get_model_name("RESULTS_P_PATH")
+        model_name =get_model_name(RESULTS_P_PATH)
         print("="*100)
         print(f"[INFO] Problem type: {problem}")
         print(f"[INFO] Model checkpoint: {model_name}")
@@ -304,8 +304,9 @@ def main():
         output_path = os.path.join(RESULTS_P_PATH, "ypred_test.npy") #
         
         if save_prediction: #and n != 0:  # Skip saving for the first run
+            print(f"[INFO] Saving prediction to {output_path}...")
             np.save(output_path, y_pred)
-            print(f"Saved at {output_path}")
+            print(f"Saved")
 
 if __name__ == "__main__":
     main()
