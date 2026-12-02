@@ -2,10 +2,11 @@ import os
 import sys
 
 import numpy as np
+import datetime
 
 os.environ["DDE_BACKEND"] = "pytorch"
 os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
-os.environ["CUDA_VISIBLE_DEVICES"] = str(0)
+os.environ["CUDA_VISIBLE_DEVICES"] = str(6)
 
 import deepxde as dde
 
@@ -115,10 +116,10 @@ def run(
 
     ckpt_path = os.path.join(
         model_path,
-        f"model.ckpt-{train_state.best_step}.ckpt",
+        f"model.ckpt-{train_state.best_step}.pt",
     )
     model.restore(ckpt_path, verbose=1)
-    clean_checkpoints(model_path)
+    #clean_checkpoints(model_path)
     mse = safe_predict(model, data, X_val, y_val)
 
     np.savez(
@@ -197,19 +198,19 @@ def write_hyperparameters(
 
 def main():
     N_TRAIN = None
-    N_POINTS = None
+    N_POINTS = None #360_000//5
     N_LOCS = 10
     m = 100*100
-    iterations = 2_000
+    iterations = 100_000
     dim_loc = 2
     dim_x = 3
     optimizer = "adam"
-    lr = 0.0001
+    lr = 0.001
     batch_size = 4096
     activation = "relu"
     initializer = "Glorot normal" 
     dropout = 0
-    layer_size = 800
+    layer_size = 600
     num_layers = 10
     branch_net1 = [dim_loc] + [layer_size//2] * (num_layers//2) + [layer_size]# branch1 is smaller than branch2
     branch_net2 = [m] + [layer_size] * num_layers + [layer_size]
@@ -280,4 +281,6 @@ def main():
 
 
 if __name__ == "__main__":
+    print(f"[Info]: Running experiment: {EXPERIMENT} with sampler: {SAMPLER} and data: {DATA_NAME}")
+    print(f"[Info]: Start day and time: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     main()
