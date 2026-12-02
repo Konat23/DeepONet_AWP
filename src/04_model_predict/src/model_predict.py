@@ -77,12 +77,10 @@ def get_data(path):
     return data, y_test, x_test
 
 # ========== MODEL SETUP ==========
-def get_model_name(checkpoint_file):
-    with open(checkpoint_file, 'r') as f:
-        for line in f:
-            if line.startswith('model_checkpoint_path:'):
-                return line.split('"')[1]
-    return None
+def get_model_name(path):
+     best_step = np.load(os.path.join(path,"train_state.npz"))["best_step"]
+     print(f"[INFO] Best step: {best_step}")
+     return f"model.ckpt-{best_step}.pt"
 
 def get_model_architecture(problem, config):
     m = 100*100
@@ -265,7 +263,7 @@ def main():
         # Clear TensorFlow session to reset the graph
         #tf.keras.backend.clear_session() #TODO: borrar esto si no se va usar mas tensorflow
 
-        model_name = "model.ckpt-90000.pt" #TODO: Load best model #get_model_name(os.path.join(MODEL_P_PATH, "checkpoint"))
+        model_name =get_model_name("RESULTS_P_PATH")
         print("="*100)
         print(f"[INFO] Problem type: {problem}")
         print(f"[INFO] Model checkpoint: {model_name}")

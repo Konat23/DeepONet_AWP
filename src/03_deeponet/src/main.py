@@ -204,12 +204,12 @@ def write_hyperparameters(
 
 def main():
     start_time = f"{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
-    N_TRAIN = 100 # 320, None
+    N_TRAIN = 1 # 320, None
     N_POINTS = 2**16 # 65536
     N_LOCS = 10
     m = 100*100
-    iterations = 10000
-    display_every = 100
+    iterations = 100000
+    display_every = 1000
     dim_loc = 2
     dim_x = 3
     optimizer = "adam"
