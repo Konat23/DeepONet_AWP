@@ -88,9 +88,10 @@ def get_model_architecture(problem, config):
     dim_loc = 2
     layer_size = config["layer_sizes"]
     num_layers = config["num_layers"]
-    branch_net1 = [dim_loc] + [layer_size//2] * (num_layers//2) + [layer_size]# branch1 is smaller than branch2
-    branch_net2 = [m] + [layer_size] * num_layers + [layer_size]
-    trunk_net = [dim_x] + [layer_size] * num_layers
+    latent_size = config["layer_sizes"]
+    branch_net1 = [dim_loc] + [layer_size] * (num_layers) + [latent_size]# branch1 is smaller than branch2
+    branch_net2 = [m] + [layer_size] * num_layers + [latent_size]
+    trunk_net = [dim_x] + [layer_size] * num_layers + [latent_size]
     dim_x = 3
     net = MIONetFullCartesianProd(
             branch_net1,
