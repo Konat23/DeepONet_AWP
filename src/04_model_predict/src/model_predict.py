@@ -9,6 +9,7 @@ import numpy as np
 from sklearn.preprocessing import MaxAbsScaler
 import sys
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))))
+os.environ["DDE_BACKEND"] = "pytorch"
 from src.utils import mean_squared_error_outlier,  quick_save, trim_to_65535_cartesian_vel, sorting_key
 from src.myclasses import FullCartesianProd, MIONetFullCartesianProd
 from src.constants import EXPERIMENT, SAMPLER, NORMALIZE_BY, DATA_NAME
@@ -30,9 +31,9 @@ RESULTS_PATH = os.path.join(OUTPUT_PATH, "experiments", EXPERIMENT)
 # Number of Models to test
 N_test = 100
 # ========== TF CONFIGURATION ==========
-os.environ["DDE_BACKEND"] = "pytorch"
+
 os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
-os.environ["CUDA_VISIBLE_DEVICES"] = "0"
+os.environ["CUDA_VISIBLE_DEVICES"] = "7"
 import deepxde as dde
 
 # ========== DATA LOADING ==========
@@ -264,7 +265,7 @@ def main():
         # Clear TensorFlow session to reset the graph
         #tf.keras.backend.clear_session() #TODO: borrar esto si no se va usar mas tensorflow
 
-        model_name = "model.ckpt-100000.pt"#get_model_name(os.path.join(MODEL_P_PATH, "checkpoint"))
+        model_name = "model.ckpt-90000.pt" #TODO: Load best model #get_model_name(os.path.join(MODEL_P_PATH, "checkpoint"))
         print("="*100)
         print(f"[INFO] Problem type: {problem}")
         print(f"[INFO] Model checkpoint: {model_name}")

@@ -6,7 +6,7 @@ import datetime
 
 os.environ["DDE_BACKEND"] = "pytorch"
 os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
-os.environ["CUDA_VISIBLE_DEVICES"] = str(6)
+os.environ["CUDA_VISIBLE_DEVICES"] = str(7)
 
 import deepxde as dde
 
@@ -24,11 +24,12 @@ from src.myclasses import FullCartesianProd, MIONetFullCartesianProd
 
 
 @timing
-def train(model, iterations, checker, batch_size=None):
+def train(model, iterations, checker, batch_size=None,display_every=1000):
     return model.train(
         iterations=iterations,
         callbacks=[checker],
         batch_size=batch_size,
+        display_every=display_every,
     )
 
 
@@ -71,6 +72,7 @@ def run(
     n_points=None,
     n_locs=None,
     loss_history_path="results/",
+    display_every=1000,
 ):
     X_train, y_train, X_val, y_val, n_train, n_points, n_locs = (
         load_training_data(data_path, n_train, n_points, n_locs)
@@ -100,14 +102,16 @@ def run(
     model = dde.Model(data, net)
     model.compile(optimizer, lr=lr, loss="MSE", metrics=[mean_squared_error_outlier])
     ckpt_path = os.path.join(model_path, "model.ckpt")
+    save_every = display_every
     checker = dde.callbacks.ModelCheckpoint(
-        ckpt_path, save_better_only=False, period=1000, monitor="test loss",
+        ckpt_path, save_better_only=False, period=save_every, monitor="test loss",
     )
     losshistory, train_state = train(
         model,
         iterations,
         checker,
         batch_size=(n_locs, n_train, batch_size),
+        display_every=display_every,
     )
     dde.utils.save_loss_history(
         losshistory,
@@ -146,6 +150,7 @@ def resolve_data_dimensions(data_path, n_train, n_points, n_locs):
 
 
 def write_hyperparameters(
+    start_time,
     path,
     parameter,
     experiment,
@@ -169,6 +174,7 @@ def write_hyperparameters(
 ):
     ensure_directory(path)
     hyperparameters = {
+        "start_time": start_time,
         "experiment": experiment,
         "parameter": parameter,
         "sampler": sampler,
@@ -197,16 +203,18 @@ def write_hyperparameters(
 
 
 def main():
-    N_TRAIN = None
-    N_POINTS = None #360_000//5
+    start_time = f"{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
+    N_TRAIN = 100 # 320, None
+    N_POINTS = 2**16 # 65536
     N_LOCS = 10
     m = 100*100
-    iterations = 100_000
+    iterations = 10000
+    display_every = 100
     dim_loc = 2
     dim_x = 3
     optimizer = "adam"
     lr = 0.001
-    batch_size = 4096
+    batch_size = 2**15
     activation = "relu"
     initializer = "Glorot normal" 
     dropout = 0
@@ -241,6 +249,7 @@ def main():
         N_LOCS,
     )
     write_hyperparameters(
+        start_time,
         model_path,
         PARAMETER,
         EXPERIMENT,
@@ -262,7 +271,7 @@ def main():
         layer_size,
         num_layers,
     )
-
+    print(f"[Info]: Start time: {start_time}")
     run(
         m,
         net,
@@ -277,10 +286,10 @@ def main():
         model_path=model_path,
         result_path=result_path,
         loss_history_path=loss_history_path,
+        display_every=display_every,
     )
 
 
 if __name__ == "__main__":
     print(f"[Info]: Running experiment: {EXPERIMENT} with sampler: {SAMPLER} and data: {DATA_NAME}")
-    print(f"[Info]: Start day and time: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     main()

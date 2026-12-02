@@ -258,6 +258,7 @@ def save_config(path,activation, initializer, layer_size, num_layers, dropout, o
     "optimizer": optimizer,
     "lr": lr
   }
+  print(f"[Info]: Config: {config}")
   
   with open(os.path.join(path,"config.json"), 'w') as archivo:
     json.dump(config, archivo, indent=2)   
