@@ -4,6 +4,9 @@ import sys
 import numpy as np
 import datetime
 
+import re
+from pathlib import Path
+
 os.environ["DDE_BACKEND"] = "pytorch"
 os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
 os.environ["CUDA_VISIBLE_DEVICES"] = str(7)
@@ -57,6 +60,78 @@ def load_training_data(data_path, n_train, n_points, n_locs):
 
     return X_train, y_train, X_val, y_val, n_train, n_points, n_locs
 
+def restore_latest_checkpoint(model, checker, model_path, AutoRestore=False):
+    """Find and restore the latest complete training checkpoint.
+
+    Args:
+        model: Compiled DeepXDE model.
+        checker: ModelCheckpointWithLossHistory callback.
+        model_path (str): Directory containing model checkpoints.
+        AutoRestore (bool): Restore automatically without confirmation.
+
+    Returns:
+        bool: True if a checkpoint was restored, False otherwise.
+    """
+
+    model_path = Path(model_path)
+    checkpoints = []
+
+    # Find complete checkpoints.
+    for pt_path in model_path.glob("model-*.pt"):
+
+        match = re.fullmatch(r"model-(\d+)\.pt", pt_path.name)
+
+        if match is None:
+            continue
+
+        state_path = pt_path.with_suffix(".state.pkl")
+
+        if not state_path.is_file():
+            print(f"Skipping incomplete checkpoint: {pt_path.name}")
+            continue
+
+        step = int(match.group(1))
+        checkpoints.append((step, pt_path))
+
+    # Check whether a previous training exists.
+    if not checkpoints:
+        print("No complete checkpoints found. Starting from scratch.")
+        return False
+
+    # Select the checkpoint with the highest training step.
+    latest_step, latest_checkpoint = max(
+        checkpoints,
+        key=lambda item: item[0],
+    )
+
+    print(f"Latest checkpoint found: {latest_checkpoint}")
+    print(f"Training step: {latest_step}")
+
+    # Request confirmation if automatic restoration is disabled.
+    if not AutoRestore:
+        while True:
+            response = input(
+                "Do you want to restore this checkpoint? [y/n]: "
+            ).strip().lower()
+
+            if response in ("y", "yes"):
+                break
+
+            if response in ("n", "no"):
+                print("Starting training from scratch.")
+                return False
+
+            print("Invalid response. Please enter 'y' or 'n'.")
+
+    # Restore the model and complementary training state.
+    checker.restore_training_state(
+        model,
+        str(latest_checkpoint),
+    )
+
+    print(f"Training successfully restored at step {model.train_state.step}")
+
+    return True
 
 def run(
     m,
@@ -73,6 +148,7 @@ def run(
     n_locs=None,
     loss_history_path="results/",
     display_every=1000,
+    AutoRestore=False,
 ):
     X_train, y_train, X_val, y_val, n_train, n_points, n_locs = (
         load_training_data(data_path, n_train, n_points, n_locs)
@@ -108,8 +184,12 @@ def run(
     checker = ModelCheckpointWithLossHistory(
         ckpt_path, save_better_only=False, period=save_every, monitor="test loss", loss_history_path=loshistoryfname
     )
-    restore_checkpoint = os.path.join(model_path, "model.ckpt-1900.pt")
-    #checker.restore_training_state(model, restore_checkpoint) #TODO: si existe el checkpoint, restaurar el estado de entrenamiento
+    restore_latest_checkpoint(
+        model,
+        checker,
+        model_path,
+        AutoRestore=AutoRestore,
+    )   
     losshistory, train_state = train(
         model,
         iterations,
@@ -124,7 +204,7 @@ def run(
 
     ckpt_path = os.path.join(
         model_path,
-        f"model.ckpt-{train_state.best_step}.pt",
+        f"model-{train_state.best_step}.pt",
     )
     model.restore(ckpt_path, verbose=1)
     #clean_checkpoints(model_path)
@@ -212,8 +292,8 @@ def main():
     N_POINTS = 2**16 # 65536
     N_LOCS = 10
     m = 100*100
-    iterations = 100000
-    display_every = 1000
+    iterations = 1000
+    display_every = 100
     dim_loc = 2
     dim_x = 3
     optimizer = "adam"
