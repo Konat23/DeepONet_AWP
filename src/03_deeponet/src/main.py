@@ -20,7 +20,7 @@ from src.utils import (
     timing,
 )
 from src.constants import EXPERIMENT, SAMPLER, DATA_NAME
-from src.myclasses import FullCartesianProd, MIONetFullCartesianProd
+from src.myclasses import FullCartesianProd, MIONetFullCartesianProd, ModelCheckpointWithLossHistory
 
 
 @timing
@@ -98,13 +98,15 @@ def run(
     ensure_directory(model_path)
     ensure_directory(result_path)
     ensure_directory(loss_history_path)
+    
+    loshistoryfname = os.path.join(loss_history_path, "losshistory")
 
     model = dde.Model(data, net)
     model.compile(optimizer, lr=lr, loss="MSE", metrics=[mean_squared_error_outlier])
     ckpt_path = os.path.join(model_path, "model.ckpt")
     save_every = display_every
-    checker = dde.callbacks.ModelCheckpoint(
-        ckpt_path, save_better_only=False, period=save_every, monitor="test loss",
+    checker = ModelCheckpointWithLossHistory(
+        ckpt_path, save_better_only=False, period=save_every, monitor="test loss", loss_history_path=loshistoryfname
     )
     losshistory, train_state = train(
         model,
@@ -115,7 +117,7 @@ def run(
     )
     dde.utils.save_loss_history(
         losshistory,
-        os.path.join(loss_history_path, "losshistory"),
+        loshistoryfname,
     )
 
     ckpt_path = os.path.join(

@@ -3,7 +3,8 @@ import numpy as np
 from deepxde.data.data import Data
 from deepxde.data.sampler import BatchSampler
 from deepxde.nn.pytorch.mionet import MIONetCartesianProd
-
+from deepxde.callbacks import Callback
+from deepxde import utils
 
 class FullCartesianProd(Data):
     """Dataset for the full Cartesian product of two branch inputs and a trunk input.
@@ -177,4 +178,98 @@ class MIONetFullCartesianProd(MIONetCartesianProd):
             outputs = self._output_transform(inputs, outputs)
 
         return outputs
-  
+
+class ModelCheckpointWithLossHistory(Callback):
+    """Save the model and loss history after every epoch.
+
+    Args:
+        filepath (string): Prefix of filenames to save the model file.
+        verbose: Verbosity mode, 0 or 1.
+        save_better_only: If True, only save a better model according to the quantity
+            monitored. Model is only checked at validation step according to
+            ``display_every`` in ``Model.train``.
+        period: Interval (number of epochs) between checkpoints.
+        monitor: The loss function that is monitored. Either 'train loss' or 'test loss'.
+        loss_history_path: Path to save the loss history (optional).
+    """
+
+    def __init__(
+        self,
+        filepath,
+        verbose=0,
+        save_better_only=False,
+        period=1,
+        monitor="train loss",
+        loss_history_path=None,
+    ):
+        super().__init__()
+        self.filepath = filepath
+        self.verbose = verbose
+        self.save_better_only = save_better_only
+        self.period = period
+        self.monitor = monitor
+        self.loss_history_path = loss_history_path
+
+
+        self.monitor_op = np.less
+        self.epochs_since_last_save = 0
+        self.best = np.inf
+
+    def save_loss_history(self, loss_history, fname):
+      """Save the training and testing loss history to a file.""" 
+      loss = np.hstack(
+          (
+              np.array(loss_history.steps)[:, None],
+              np.array(loss_history.loss_train),
+              np.array(loss_history.loss_test),
+              np.array(loss_history.metrics_test),
+          )
+      )
+      np.savetxt(fname, loss, header="step, loss_train, loss_test, metrics_test")
+    
+    def on_epoch_end(self):
+        self.epochs_since_last_save += 1
+        if self.epochs_since_last_save < self.period:
+            return
+        self.epochs_since_last_save = 0
+
+        # Guardar el modelo (igual que antes)
+        should_save = True
+        if self.save_better_only:
+            current = self.get_monitor_value()
+            if self.monitor_op(current, self.best):
+                save_path = self.model.save(self.filepath, verbose=0)
+                if self.verbose > 0:
+                    print(
+                        "Epoch {}: {} improved from {:.2e} to {:.2e}, saving model to {} ...\n".format(
+                            self.model.train_state.epoch,
+                            self.monitor,
+                            self.best,
+                            current,
+                            save_path,
+                        )
+                    )
+                self.best = current
+            else:
+                should_save = False
+        else:
+            save_path = self.model.save(self.filepath, verbose=self.verbose)
+
+        # Guardar el historial de pérdidas si corresponde
+        if self.loss_history_path is not None:
+            self.save_loss_history(
+                self.model.losshistory,
+                self.loss_history_path,
+            )
+            if self.verbose > 0:
+                print(f"Loss history saved to {self.loss_history_path}")
+
+    def get_monitor_value(self):
+        if self.monitor == "train loss":
+            result = sum(self.model.train_state.loss_train)
+        elif self.monitor == "test loss":
+            result = sum(self.model.train_state.loss_test)
+        else:
+            raise ValueError("The specified monitor function is incorrect.")
+        return result
+
