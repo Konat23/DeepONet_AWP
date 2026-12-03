@@ -103,11 +103,13 @@ def run(
 
     model = dde.Model(data, net)
     model.compile(optimizer, lr=lr, loss="MSE", metrics=[mean_squared_error_outlier])
-    ckpt_path = os.path.join(model_path, "model.ckpt")
+    ckpt_path = os.path.join(model_path, "model")
     save_every = display_every
     checker = ModelCheckpointWithLossHistory(
         ckpt_path, save_better_only=False, period=save_every, monitor="test loss", loss_history_path=loshistoryfname
     )
+    restore_checkpoint = os.path.join(model_path, "model.ckpt-1900.pt")
+    #checker.restore_training_state(model, restore_checkpoint) #TODO: si existe el checkpoint, restaurar el estado de entrenamiento
     losshistory, train_state = train(
         model,
         iterations,

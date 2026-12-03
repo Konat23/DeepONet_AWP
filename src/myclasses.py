@@ -1,5 +1,9 @@
 import torch
 import numpy as np
+import pickle
+import os
+from pathlib import Path
+
 from deepxde.data.data import Data
 from deepxde.data.sampler import BatchSampler
 from deepxde.nn.pytorch.mionet import MIONetCartesianProd
@@ -180,17 +184,15 @@ class MIONetFullCartesianProd(MIONetCartesianProd):
         return outputs
 
 class ModelCheckpointWithLossHistory(Callback):
-    """Save the model and loss history after every epoch.
+    """Save the model, loss history, and training state.
 
     Args:
-        filepath (string): Prefix of filenames to save the model file.
-        verbose: Verbosity mode, 0 or 1.
-        save_better_only: If True, only save a better model according to the quantity
-            monitored. Model is only checked at validation step according to
-            ``display_every`` in ``Model.train``.
-        period: Interval (number of epochs) between checkpoints.
-        monitor: The loss function that is monitored. Either 'train loss' or 'test loss'.
-        loss_history_path: Path to save the loss history (optional).
+        filepath (str): Prefix of filenames to save the model file.
+        verbose (int): Verbosity mode, 0 or 1.
+        save_better_only (bool): Only save when the monitored loss improves.
+        period (int): Interval between checkpoints.
+        monitor (str): Either 'train loss' or 'test loss'.
+        loss_history_path (str): Optional path to save loss history.
     """
 
     def __init__(
@@ -203,6 +205,7 @@ class ModelCheckpointWithLossHistory(Callback):
         loss_history_path=None,
     ):
         super().__init__()
+
         self.filepath = filepath
         self.verbose = verbose
         self.save_better_only = save_better_only
@@ -210,66 +213,243 @@ class ModelCheckpointWithLossHistory(Callback):
         self.monitor = monitor
         self.loss_history_path = loss_history_path
 
-
         self.monitor_op = np.less
         self.epochs_since_last_save = 0
         self.best = np.inf
 
+        self._restored = False
+
     def save_loss_history(self, loss_history, fname):
-      """Save the training and testing loss history to a file.""" 
-      loss = np.hstack(
-          (
-              np.array(loss_history.steps)[:, None],
-              np.array(loss_history.loss_train),
-              np.array(loss_history.loss_test),
-              np.array(loss_history.metrics_test),
-          )
-      )
-      np.savetxt(fname, loss, header="step, loss_train, loss_test, metrics_test")
-    
+        """Save training and testing loss history to a text file."""
+
+        loss = np.hstack(
+            (
+                np.array(loss_history.steps)[:, None],
+                np.array(loss_history.loss_train),
+                np.array(loss_history.loss_test),
+                np.array(loss_history.metrics_test),
+            )
+        )
+
+        np.savetxt(
+            fname,
+            loss,
+            header="step, loss_train, loss_test, metrics_test",
+        )
+
+    def save_training_state(self, model_path):
+        """Save the complementary training state."""
+
+        state_path = Path(model_path).with_suffix(".state.pkl")
+
+        scheduler = getattr(self.model, "lr_scheduler", None)
+
+        # Exclude large datasets and temporary predictions.
+        excluded_keys = {
+            "X_train",
+            "y_train",
+            "train_aux_vars",
+            "X_test",
+            "y_test",
+            "test_aux_vars",
+            "y_pred_train",
+            "y_pred_test",
+            "y_std_test",
+        }
+
+        train_state = {
+            key: value
+            for key, value in vars(self.model.train_state).items()
+            if key not in excluded_keys
+        }
+
+        state = {
+            "train_state": train_state,
+            "loss_history": vars(self.model.losshistory).copy(),
+            "scheduler": (
+                scheduler.state_dict()
+                if scheduler is not None
+                else None
+            ),
+            "callback_state": {
+                "best": self.best,
+                "epochs_since_last_save": self.epochs_since_last_save,
+            },
+        }
+
+        # Write to a temporary file before replacing the destination.
+        temp_path = state_path.with_suffix(".pkl.tmp")
+
+        with open(temp_path, "wb") as file:
+            pickle.dump(
+                state,
+                file,
+                protocol=pickle.HIGHEST_PROTOCOL,
+            )
+
+        os.replace(temp_path, state_path)
+
+        if self.verbose > 0:
+            print(f"Training state saved to {state_path}")
+
+    def restore_training_state(
+        self,
+        model,
+        model_path,
+        device=None,
+    ):
+        """Restore the native checkpoint and training state."""
+
+        state_path = Path(model_path).with_suffix(".state.pkl")
+
+        if not state_path.exists():
+            raise FileNotFoundError(
+                f"Training state file not found: {state_path}"
+            )
+
+        with open(state_path, "rb") as file:
+            state = pickle.load(file)
+
+        scheduler = getattr(model, "lr_scheduler", None)
+
+        if state["scheduler"] is not None and scheduler is None:
+            raise ValueError(
+                "The checkpoint contains a scheduler, "
+                "but the current model does not."
+            )
+
+        # Restore native DeepXDE checkpoint.
+        model.restore(
+            str(model_path),
+            device=device,
+            verbose=self.verbose,
+        )
+
+        # Restore training state.
+        vars(model.train_state).update(state["train_state"])
+
+        # Restore loss history.
+        vars(model.losshistory).update(state["loss_history"])
+
+        # Restore learning rate scheduler.
+        if state["scheduler"] is not None:
+            scheduler.load_state_dict(state["scheduler"])
+
+        # Restore callback state.
+        self.best = state["callback_state"]["best"]
+
+        self.epochs_since_last_save = state[
+            "callback_state"
+        ]["epochs_since_last_save"]
+
+        self._restored = True
+
+        if self.verbose > 0:
+            print(f"Training state restored from {state_path}")
+            print(
+                f"Current step: {model.train_state.step}"
+            )
+            print(
+                f"Loss history records: "
+                f"{len(model.losshistory.steps)}"
+            )
+
+    def on_train_begin(self):
+        """Remove duplicate loss records after restoring."""
+
+        if not self._restored:
+            return
+
+        history = self.model.losshistory
+
+        # DeepXDE evaluates the model at the start of train().
+        # Preserve the original record if the step is duplicated.
+        if (
+            len(history.steps) >= 2
+            and history.steps[-1] == history.steps[-2]
+        ):
+            history.steps.pop()
+            history.loss_train.pop()
+            history.loss_test.pop()
+            history.metrics_test.pop()
+
+        self._restored = False
+
     def on_epoch_end(self):
+        """Save the model and training state periodically."""
+
         self.epochs_since_last_save += 1
+
         if self.epochs_since_last_save < self.period:
             return
+
         self.epochs_since_last_save = 0
 
-        # Guardar el modelo (igual que antes)
         should_save = True
+
         if self.save_better_only:
             current = self.get_monitor_value()
+
             if self.monitor_op(current, self.best):
-                save_path = self.model.save(self.filepath, verbose=0)
+                previous_best = self.best
+
+                save_path = self.model.save(
+                    self.filepath,
+                    verbose=0,
+                )
+
+                self.best = current
+
                 if self.verbose > 0:
                     print(
-                        "Epoch {}: {} improved from {:.2e} to {:.2e}, saving model to {} ...\n".format(
-                            self.model.train_state.epoch,
+                        "Step {}: {} improved from {:.2e} "
+                        "to {:.2e}, saving model to {} ...\n"
+                        .format(
+                            self.model.train_state.step,
                             self.monitor,
-                            self.best,
+                            previous_best,
                             current,
                             save_path,
                         )
                     )
-                self.best = current
             else:
                 should_save = False
-        else:
-            save_path = self.model.save(self.filepath, verbose=self.verbose)
 
-        # Guardar el historial de pérdidas si corresponde
+        else:
+            save_path = self.model.save(
+                self.filepath,
+                verbose=self.verbose,
+            )
+
+        # Save training state only when a checkpoint is saved.
+        if should_save:
+            self.save_training_state(save_path)
+
+        # Save the text loss history independently.
         if self.loss_history_path is not None:
             self.save_loss_history(
                 self.model.losshistory,
                 self.loss_history_path,
             )
+
             if self.verbose > 0:
-                print(f"Loss history saved to {self.loss_history_path}")
+                print(
+                    f"Loss history saved to "
+                    f"{self.loss_history_path}"
+                )
 
     def get_monitor_value(self):
+        """Return the monitored loss."""
+
         if self.monitor == "train loss":
             result = sum(self.model.train_state.loss_train)
+
         elif self.monitor == "test loss":
             result = sum(self.model.train_state.loss_test)
-        else:
-            raise ValueError("The specified monitor function is incorrect.")
-        return result
 
+        else:
+            raise ValueError(
+                "The specified monitor function is incorrect."
+            )
+
+        return result
