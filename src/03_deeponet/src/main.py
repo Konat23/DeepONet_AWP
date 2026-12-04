@@ -293,12 +293,12 @@ def main():
     N_LOCS = None # 10
     m = 100*100
     iterations = 100000
-    display_every = 1000
+    display_every = 500
     dim_loc = 2
     dim_x = 3
     optimizer = "adam"
     lr = 0.001
-    batch_size = 2**15 # 32768
+    batch_size = 2**14 # 32768
     activation = "relu"
     initializer = "Glorot normal" 
     dropout = 0
