@@ -149,7 +149,9 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
 
     err1 = np.abs(gt1 - pred1)
     err2 = np.abs(gt2 - pred2)
-    nz, nx = gt1.shape
+    if velocity_model.shape != gt1.shape or velocity_model.shape != gt2.shape:
+        raise ValueError("Dimensions of velocity_model, gt1, and gt2 must match.")
+    nz, nx = velocity_model.shape
     spatial_extent = [0, nx * delta_h, nz * delta_h, 0]
     # -----------------------------
     # Figura y Grid
@@ -188,7 +190,8 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
     # -----------------------------
     # Plots
     # -----------------------------
-    im_vel = ax00.imshow(velocity_model, cmap=cmap_velocity, aspect="equal", norm=norm)
+    im_vel = ax00.imshow(velocity_model, cmap=cmap_velocity, aspect="equal", norm=norm, 
+                         extent=spatial_extent)
     ax00.set_title("Velocity model")
 
     plot_traces_v_ax(
