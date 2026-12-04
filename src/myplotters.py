@@ -63,13 +63,15 @@ def plot_traces_v_ax(
         spread = Nx / 20.0
     spread = float(spread)
 
-    # Limpiar el axes (opcional; si no quieres, borra esta línea)
     ax.cla()
+
+    denom = np.max(np.abs(T1))
+    if T2 is not None:
+        denom = max(denom, np.max(np.abs(T2)))
 
     # Plot referencia
     for i in range(T1.shape[0]):
         tr = T1[i]
-        denom = np.max(np.abs(tr))
         scaled = (tr / denom * spread) if denom > 0 else np.zeros_like(tr)
         offset = Rx_subset[i]
         label = "Ground Truth" if i == 0 else None
@@ -79,7 +81,6 @@ def plot_traces_v_ax(
     if T2 is not None:
         for i in range(T2.shape[0]):
             tr = T2[i]
-            denom = np.max(np.abs(tr))
             scaled = (tr / denom * spread) if denom > 0 else np.zeros_like(tr)
             offset = Rx_subset[i]
             label = "DeepOnet Prediction" if i == 0 else None
