@@ -104,7 +104,7 @@ def plot_traces_v_ax(
 
     return ax
 
-def multi_plot_propagation(vel_model, ground_truth, prediction, time_1, time_2, z_index, output_file=None, n_traces=10, delta_t=0.001):
+def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_index_2, z_index, output_file=None, n_traces=10, delta_t=0.001, delta_h=10):
     
     
     from matplotlib.gridspec import GridSpec
@@ -140,14 +140,16 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, time_1, time_2, 
         ncolors=num_classes,
     )
     
-    gt1 = ground_truth[time_1]
-    gt2 = ground_truth[time_2]
+    gt1 = ground_truth[t_index_1]
+    gt2 = ground_truth[t_index_2]
 
-    pred1 = prediction[time_1]
-    pred2 = prediction[time_2]
+    pred1 = prediction[t_index_1]
+    pred2 = prediction[t_index_2]
 
     err1 = np.abs(gt1 - pred1)
     err2 = np.abs(gt2 - pred2)
+    nz, nx = gt1.shape
+    spatial_extent = [0, nx * delta_h, nz * delta_h, 0]
     # -----------------------------
     # Figura y Grid
     # -----------------------------
@@ -199,22 +201,36 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, time_1, time_2, 
         spread=None,           # o un número para abrir/cerrar más
         delta_t = delta_t
     )
-    ax10.set_title(f"Shot gather at z={z_index} Km")
+    ax10.set_title(f"Shot gather at z={z_index*delta_h} m")
 
-    im_gt1 = ax01.imshow(gt1, cmap="seismic", vmin=vmin, vmax=vmax, aspect="equal")
-    im_gt2 = ax11.imshow(gt2, cmap="seismic", vmin=vmin, vmax=vmax, aspect="equal")
+    im_gt1 = ax01.imshow(
+        gt1, cmap="seismic", vmin=vmin, vmax=vmax, aspect="equal",
+        extent=spatial_extent,
+    )
+    im_gt2 = ax11.imshow(
+        gt2, cmap="seismic", vmin=vmin, vmax=vmax, aspect="equal",
+        extent=spatial_extent,
+    )
 
-    im_pr1 = ax02.imshow(pred1, cmap="seismic", vmin=vmin, vmax=vmax, aspect="equal")
-    im_pr2 = ax12.imshow(pred2, cmap="seismic", vmin=vmin, vmax=vmax, aspect="equal")
+    im_pr1 = ax02.imshow(
+        pred1, cmap="seismic", vmin=vmin, vmax=vmax, aspect="equal",
+        extent=spatial_extent,
+    )
+    im_pr2 = ax12.imshow(
+        pred2, cmap="seismic", vmin=vmin, vmax=vmax, aspect="equal",
+        extent=spatial_extent,
+    )
 
     # Escala común para ambos errores absolutos
     vmax_error = max(err1.max(), err2.max())
 
     im_er1 = ax03.imshow(
-        err1, cmap="Greys", vmin=0, vmax=vmax_error, aspect="equal"
+        err1, cmap="Greys", vmin=0, vmax=vmax_error, aspect="equal",
+        extent=spatial_extent,
     )
     im_er2 = ax13.imshow(
-        err2, cmap="Greys", vmin=0, vmax=vmax_error, aspect="equal"
+        err2, cmap="Greys", vmin=0, vmax=vmax_error, aspect="equal",
+        extent=spatial_extent,
     )
 
     # -----------------------------
@@ -246,19 +262,19 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, time_1, time_2, 
 
        
     
-    fig.text(0.23, 0.75, f"t = {time_1*delta_t} (s)", rotation=90,
+    fig.text(0.223, 0.75, f"t = {t_index_1*delta_t:.3f} (s)", rotation=90,
          va='center', ha='center', fontsize=14, fontweight='bold')
     
-    fig.text(0.23, 0.28, f"t = {time_2*delta_t} (s)", rotation=90,
+    fig.text(0.223, 0.28, f"t = {t_index_2*delta_t:.3f} (s)", rotation=90,
             va='center', ha='center', fontsize=14, fontweight='bold')
     # -----------------------------
     # Etiquetas de fila (profesional)
     # -----------------------------
-    ax02.set_ylabel(f"Depth (Km)")
-    ax12.set_ylabel(f"Depth (Km)")
-    ax11.set_xlabel(f"offset (Km)")
-    ax12.set_xlabel(f"offset (Km)")
-    ax13.set_xlabel(f"offset (Km)")
+    ax02.set_ylabel(f"Depth (m)")
+    ax12.set_ylabel(f"Depth (m)")
+    ax11.set_xlabel(f"offset (m)")
+    ax12.set_xlabel(f"offset (m)")
+    ax13.set_xlabel(f"offset (m)")
 
 
     # -----------------------------
@@ -287,6 +303,8 @@ def plot_single_trace(
     show_grid=True,
     legend=True,
     output_file=None,
+    label1="trace1",
+    label2="trace2"
 ):
     """
     Grafica la traza temporal de un punto (x_index, z_index).
@@ -344,11 +362,11 @@ def plot_single_trace(
 
     fig, ax = plt.subplots(figsize=figsize, constrained_layout=True)
 
-    ax.plot(time, trace_gt, label="Analytical", linewidth=1.5)
+    ax.plot(time, trace_gt, label=label1, linewidth=1.5)
 
     if prediction is not None:
         trace_pred = prediction[:, z_index, x_index]
-        ax.plot(time, trace_pred, label="Finite Diference", linestyle="dashed", linewidth=1.5)
+        ax.plot(time, trace_pred, label=label2, linestyle="dashed", linewidth=1.5)
 
     if title is None:
         title = f"Traza temporal en x={x_index}, z={z_index}"
