@@ -38,33 +38,10 @@ import deepxde as dde
 
 # ========== DATA LOADING ==========
 def get_data(path):
-    print(f"[DATA] Loading data from {path}")
-    with np.load(os.path.join(path, "train.npz")) as data:
-            y_train = data["y_train"].astype(np.float32)            
-            X_train = (
-                data["X_train2"].astype(np.float32),
-                data["X_train0"].astype(np.float32),
-                data["X_train1"].astype(np.float32),
-            )
-
-    with np.load(os.path.join(path, "val.npz")) as data:
-            x_val = (
-                data["X_val2"].astype(np.float32),
-                data["X_val0"].astype(np.float32),
-                data["X_val1"].astype(np.float32),
-            )
-            y_val = data["y_val"].astype(np.float32)
-
-    print(f"[DATA] X_train shapes: {X_train[2].shape}, {X_train[0].shape}, {X_train[1].shape}")
-    print(f"[DATA] y_train shape: {y_train.shape}")
-    print(f"[DATA] X_val shapes: {x_val[2].shape}, {x_val[0].shape}, {x_val[1].shape}")
-    print(f"[DATA] y_val shape: {y_val.shape}")
-
-    data = FullCartesianProd(X_train=X_train, y_train=y_train, X_test=x_val, y_test=y_val)
-    
     y_test = np.load(os.path.join(REF_PATH, "yref_test.npy"))[:,:N_test] 
     x_test = np.load(os.path.join(REF_PATH, "xref_test.npy"))[:N_test] 
-    
+
+    # When only one sample
     if y_test.ndim == 4:
         y_test = y_test.reshape(10,1,-1, 100, 100)
     if x_test.ndim == 2:
@@ -72,15 +49,13 @@ def get_data(path):
 
     print(f"[DATA] y_ref shape: {y_test.shape}")
     print(f"[DATA] x_ref shape: {x_test.shape}")
-    
-
-    return data, y_test, x_test
+    return y_test, x_test
 
 # ========== MODEL SETUP ==========
 def get_model_name(path):
      best_step = np.load(os.path.join(path,"train_state.npz"))["best_step"]
      print(f"[INFO] Best step: {best_step}")
-     return f"model.ckpt-{best_step}.pt"
+     return f"model-{best_step}.pt"
 
 def get_model_architecture(problem, config):
     m = 100*100
@@ -241,7 +216,7 @@ def main():
     print(f"[INFO] Found {len(model_dirs)} model directories.")
     
     print("[INFO] Loading data...")
-    data, y_test, x_test = get_data(DATA_PATH)       
+    y_test, x_test = get_data(DATA_PATH)       
     x_test = prepare_input_data(
         x_test, is_cartesian=True, shapes=y_test.shape[2:]
     )
@@ -261,8 +236,6 @@ def main():
           else:
               raise ValueError(f"[ERROR] Results path does not exist: {RESULTS_P_PATH}")
 
-        # Clear TensorFlow session to reset the graph
-        #tf.keras.backend.clear_session() #TODO: borrar esto si no se va usar mas tensorflow
 
         model_name =get_model_name(RESULTS_P_PATH)
         print("="*100)
@@ -274,7 +247,7 @@ def main():
         config = get_model_config(MODEL_P_PATH)
         print(f"[INFO] Model configuration: {config}")
         net = get_model_architecture(problem, config)
-        model = dde.Model(data, net) #TODO: Como compilar el modelo sin tener que cargar data(?)
+        model = dde.Model(None, net) 
         model.compile(config["optimizer"], lr=config["lr"],loss="MSE", metrics=[mean_squared_error_outlier]) #TODO: mse o parametrizar
         model.restore(os.path.join(MODEL_P_PATH, model_name), verbose=1)
 
