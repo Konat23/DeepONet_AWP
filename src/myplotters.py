@@ -142,9 +142,19 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
     norm_cont = Normalize(vmin=1500, vmax=4500)
     colors = base_cmap(norm_cont(unique_vals))    
     cmap_velocity = ListedColormap(colors)
-    
+
+    if num_dif_vel == 1:
+        velocity_boundaries = np.array([unique_vals[0] - 0.5, unique_vals[0] + 0.5])
+    else:
+        half_steps = np.diff(unique_vals) / 2
+        velocity_boundaries = np.concatenate((
+            [unique_vals[0] - half_steps[0]],
+            unique_vals[:-1] + half_steps,
+            [unique_vals[-1] + half_steps[-1]],
+        ))
+
     norm = BoundaryNorm(
-        boundaries=np.append(unique_vals - 0.5, unique_vals[-1] + 0.5),
+        boundaries=velocity_boundaries,
         ncolors=num_dif_vel,
     )
     
@@ -166,25 +176,27 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
 
     gs = GridSpec(
         2, 7, figure=fig,
-        width_ratios=[1, 1, 1, 0.04, 1, 0.04, 0.04]
+        width_ratios=[1, 0.04, 1, 1, 0.04, 1, 0.04]
     )
 
     # Subplots
     ax00 = fig.add_subplot(gs[0, 0])
     ax10 = fig.add_subplot(gs[1, 0])
 
-    ax01 = fig.add_subplot(gs[0, 1])
-    ax11 = fig.add_subplot(gs[1, 1])
+    cax_velocity = fig.add_subplot(gs[0, 1])
 
-    ax02 = fig.add_subplot(gs[0, 2])
-    ax12 = fig.add_subplot(gs[1, 2])
+    ax01 = fig.add_subplot(gs[0, 2])
+    ax11 = fig.add_subplot(gs[1, 2])
 
-    cax_seismic = fig.add_subplot(gs[:, 3])
+    ax02 = fig.add_subplot(gs[0, 3])
+    ax12 = fig.add_subplot(gs[1, 3])
 
-    ax03 = fig.add_subplot(gs[0, 4])
-    ax13 = fig.add_subplot(gs[1, 4])
+    cax_seismic = fig.add_subplot(gs[:, 4])
 
-    cax_gray = fig.add_subplot(gs[:, 5])
+    ax03 = fig.add_subplot(gs[0, 5])
+    ax13 = fig.add_subplot(gs[1, 5])
+
+    cax_gray = fig.add_subplot(gs[:, 6])
 
     # -----------------------------
     # Límites compartidos
@@ -261,8 +273,9 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
     # -----------------------------
     # Colorbars
     # -----------------------------
-    # Colorbar del modelo de velocidad (integrado)
-    cb_vel = plt.colorbar(im_vel, ax=ax00, ticks=unique_vals,  pad=0.12)
+    cb_vel = fig.colorbar(
+        im_vel, cax=cax_velocity, ticks=unique_vals, boundaries=velocity_boundaries
+    )
     cb_vel.ax.invert_yaxis()
     #cb_vel = fig.colorbar(im_vel, ax=ax00, fraction=0.046, pad=0.04)
     cb_vel.set_label("Velocity (m/s)")
@@ -280,11 +293,6 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
 
        
     
-    fig.text(0.223, 0.75, f"t = {t_index_1*delta_t:.3f} (s)", rotation=90,
-         va='center', ha='center', fontsize=14, fontweight='bold')
-    
-    fig.text(0.223, 0.28, f"t = {t_index_2*delta_t:.3f} (s)", rotation=90,
-            va='center', ha='center', fontsize=14, fontweight='bold')
     # -----------------------------
     # Etiquetas de fila (profesional)
     # -----------------------------
@@ -304,7 +312,12 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
         #Poner ticks mas pegados al grafico
         ax.tick_params(axis='both', which='both', length=3)
     # Ajustar layout
-    plt.tight_layout()     
+    plt.tight_layout()
+    time_label_x = (cax_velocity.get_position().x1 + ax01.get_position().x0) / 2
+    fig.text(time_label_x, 0.75, f"t = {t_index_1*delta_t:.3f} (s)", rotation=90,
+             va='center', ha='center', fontsize=14, fontweight='bold')
+    fig.text(time_label_x, 0.28, f"t = {t_index_2*delta_t:.3f} (s)", rotation=90,
+             va='center', ha='center', fontsize=14, fontweight='bold')
     #save pdf
     
     plt.savefig(output_file if output_file else "wave_propagation_comparison.pdf", dpi=300, bbox_inches='tight')

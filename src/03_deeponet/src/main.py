@@ -22,7 +22,7 @@ from src.utils import (
     save_config,
     timing,
 )
-from src.constants import EXPERIMENT, SAMPLER, DATA_NAME
+from src.constants import EXPERIMENT, SAMPLER, DATA_NAME, AUTORESTORE
 from src.myclasses import FullCartesianProd, MIONetFullCartesianProd, ModelCheckpointWithLossHistory
 
 
@@ -148,7 +148,6 @@ def run(
     n_locs=None,
     loss_history_path="results/",
     display_every=1000,
-    AutoRestore=False,
 ):
     X_train, y_train, X_val, y_val, n_train, n_points, n_locs = (
         load_training_data(data_path, n_train, n_points, n_locs)
@@ -188,7 +187,7 @@ def run(
         model,
         checker,
         model_path,
-        AutoRestore=AutoRestore,
+        AutoRestore=AUTORESTORE,
     )   
     losshistory, train_state = train(
         model,
