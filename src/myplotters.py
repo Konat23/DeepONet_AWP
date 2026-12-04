@@ -19,7 +19,8 @@ def plot_traces_v_ax(
     invert_time_axis=True,
     show_grid=True,
     legend=True,
-    delta_t = 0.001
+    delta_t = 0.001,
+    delta_h = 10
 ):
     """
     Versión "para subplot" de plot_traces_v: dibuja en un Axes (ax) ya existente.
@@ -44,7 +45,7 @@ def plot_traces_v_ax(
     if cube_3d2 is not None:
         assert cube_3d2.shape == cube_3d.shape, "cube_3d2 debe tener la misma forma que cube_3d"
 
-    # Selección de trazas
+    # Selección de trazas para no usar las trazas de los bordes
     borde = int(max(0, borde))
     if Nx - 2 * borde <= 0:
         raise ValueError(f"borde={borde} es demasiado grande para Nx={Nx}")
@@ -85,9 +86,13 @@ def plot_traces_v_ax(
             offset = Rx_subset[i]
             label = "DeepOnet Prediction" if i == 0 else None
             ax.plot(offset + scaled, t, label=label, **pred_kwargs)
+    
+    #xticks acording with traces selected
+    ax.set_xticks(Rx_subset)
+    ax.set_xticklabels([f"{x * delta_h:.0f}" for x in Rx_subset])
 
-    ax.set_xlabel("Receptors (x)")
-    ax.set_ylabel("Time (s)")
+    ax.set_xlabel("receptors location (m)")
+    ax.set_ylabel("time (s)")
     ax.set_title(title if title else f"Traces at z={z_index}")
 
     if invert_time_axis:
@@ -100,12 +105,13 @@ def plot_traces_v_ax(
         ax.legend(loc="upper right", fontsize="small")
 
     # Para que el eje x tenga sentido como "receptores"
-    ax.set_xlim(-0.5, Nx - 0.5)
+    x_lim_margin = spread * 0.5
+    ax.set_xlim(-x_lim_margin, Nx + x_lim_margin)
     ax.set_ylim(t.max() - delta_t, 0) if invert_time_axis else ax.set_ylim(0, t.max() - delta_t)
 
     return ax
 
-def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_index_2, z_index, output_file=None, n_traces=10, delta_t=0.001, delta_h=10):
+def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_index_2, z_index, output_file=None, delta_t=0.001, delta_h=10, n_traces=10, spread=None):
     
     
     from matplotlib.gridspec import GridSpec
@@ -202,8 +208,9 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
         title="Shot gather",
         borde=5,
         n_traces=n_traces,
-        spread=None,           # o un número para abrir/cerrar más
-        delta_t = delta_t
+        spread=spread,           # o un número para abrir/cerrar más
+        delta_t = delta_t,
+        delta_h = delta_h
     )
     ax10.set_title(f"Shot gather at z={z_index*delta_h} m")
 
