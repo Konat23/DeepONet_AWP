@@ -115,8 +115,7 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
     
     
     from matplotlib.gridspec import GridSpec
-    from matplotlib.colors import BoundaryNorm, ListedColormap, Normalize
-
+    from matplotlib.colors import BoundaryNorm, ListedColormap, Normalize    
     # -----------------------------
     # Estilo global
     # -----------------------------
@@ -134,9 +133,11 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
     # -----------------------------
 
     velocity_model = vel_model
+    nz, nx = velocity_model.shape
     unique_vals = np.unique(vel_model)
     print(f"Unique velocity values: {unique_vals}")
-    num_classes = len(unique_vals)
+    num_dif_vel = len(unique_vals)
+    z_locs_layers = [np.min(np.where(velocity_model[:, 0] == val)) for val in unique_vals] + [nz] # locaciones de las capas en z 
     base_cmap = plt.get_cmap("viridis")
     norm_cont = Normalize(vmin=1500, vmax=4500)
     colors = base_cmap(norm_cont(unique_vals))    
@@ -144,7 +145,7 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
     
     norm = BoundaryNorm(
         boundaries=np.append(unique_vals - 0.5, unique_vals[-1] + 0.5),
-        ncolors=num_classes,
+        ncolors=num_dif_vel,
     )
     
     gt1 = ground_truth[t_index_1]
@@ -157,7 +158,6 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
     err2 = np.abs(gt2 - pred2)
     if velocity_model.shape != gt1.shape or velocity_model.shape != gt2.shape:
         raise ValueError("Dimensions of velocity_model, gt1, and gt2 must match.")
-    nz, nx = velocity_model.shape
     spatial_extent = [0, nx * delta_h, nz * delta_h, 0]
     # -----------------------------
     # Figura y Grid
@@ -199,6 +199,13 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
     im_vel = ax00.imshow(velocity_model, cmap=cmap_velocity, aspect="equal", norm=norm, 
                          extent=spatial_extent)
     ax00.set_title("Velocity model")
+
+    # Velmodel ticks
+    x_ticks = np.arange(0, nx * delta_h + 1, 175)
+    ax00.set_xticks(x_ticks)
+    # Si tiene menos de 7 capas, poner ticks en el limite espacial de cada capa
+    if num_dif_vel <= 7:
+        ax00.set_yticks([z * delta_h for z in z_locs_layers[:]])
 
     plot_traces_v_ax(
         ax10,
@@ -295,7 +302,7 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
         # quitar grid
         ax.grid(False)
         #Poner ticks mas pegados al grafico
-        ax.tick_params(axis='both', which='both', length=0)
+        ax.tick_params(axis='both', which='both', length=3)
     # Ajustar layout
     plt.tight_layout()     
     #save pdf
