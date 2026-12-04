@@ -314,6 +314,13 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
     # Ajustar layout
     plt.tight_layout()
     time_label_x = (cax_velocity.get_position().x1 + ax01.get_position().x0) / 2
+
+    # mover barras
+    for cax, shift in ((cax_velocity, 0.020), (cax_seismic, 0.010), (cax_gray, 0.010),):
+        pos = cax.get_position()
+        cax.set_position([pos.x0 - shift, pos.y0, pos.width, pos.height])   
+
+
     fig.text(time_label_x, 0.75, f"t = {t_index_1*delta_t:.3f} (s)", rotation=90,
              va='center', ha='center', fontsize=14, fontweight='bold')
     fig.text(time_label_x, 0.28, f"t = {t_index_2*delta_t:.3f} (s)", rotation=90,
