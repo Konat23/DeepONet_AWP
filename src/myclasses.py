@@ -184,7 +184,7 @@ class MIONetFullCartesianProd(MIONetCartesianProd):
         return outputs
 
 class ModelCheckpointWithLossHistory(Callback):
-    """Save the model, loss history, and training state.
+    """Save checkpoints, loss history, training state, and the best epoch.
 
     Args:
         filepath (str): Prefix of filenames to save the model file.
@@ -216,6 +216,7 @@ class ModelCheckpointWithLossHistory(Callback):
         self.monitor_op = np.less
         self.epochs_since_last_save = 0
         self.best = np.inf
+        self.best_epoch = None
 
         self._restored = False
 
@@ -273,6 +274,7 @@ class ModelCheckpointWithLossHistory(Callback):
             ),
             "callback_state": {
                 "best": self.best,
+                "best_epoch": self.best_epoch,
                 "epochs_since_last_save": self.epochs_since_last_save,
             },
         }
@@ -337,6 +339,13 @@ class ModelCheckpointWithLossHistory(Callback):
 
         # Restore callback state.
         self.best = state["callback_state"]["best"]
+        self.best_epoch = state["callback_state"].get("best_epoch")
+
+        if self.best_epoch is None and np.isfinite(self.best):
+            self.best_epoch = model.train_state.epoch
+
+        if self.best_epoch is not None:
+            self.save_best_model_epoch(self.best_epoch)
 
         self.epochs_since_last_save = state[
             "callback_state"
@@ -385,41 +394,35 @@ class ModelCheckpointWithLossHistory(Callback):
 
         self.epochs_since_last_save = 0
 
-        should_save = True
+        current = self.get_monitor_value()
+        improved = self.monitor_op(current, self.best)
 
-        if self.save_better_only:
-            current = self.get_monitor_value()
+        should_save = not self.save_better_only or improved
 
-            if self.monitor_op(current, self.best):
-                previous_best = self.best
-
-                save_path = self.model.save(
-                    self.filepath,
-                    verbose=0,
-                )
-
-                self.best = current
-
-                if self.verbose > 0:
-                    print(
-                        "Step {}: {} improved from {:.2e} "
-                        "to {:.2e}, saving model to {} ...\n"
-                        .format(
-                            self.model.train_state.step,
-                            self.monitor,
-                            previous_best,
-                            current,
-                            save_path,
-                        )
-                    )
-            else:
-                should_save = False
-
-        else:
+        if should_save:
+            previous_best = self.best
             save_path = self.model.save(
                 self.filepath,
-                verbose=self.verbose,
+                verbose=0 if self.save_better_only else self.verbose,
             )
+
+            if improved:
+                self.best = current
+                self.best_epoch = self.model.train_state.epoch
+                self.save_best_model_epoch(self.best_epoch)
+
+            if self.save_better_only and self.verbose > 0:
+                print(
+                    "Step {}: {} improved from {:.2e} "
+                    "to {:.2e}, saving model to {} ...\n"
+                    .format(
+                        self.model.train_state.step,
+                        self.monitor,
+                        previous_best,
+                        current,
+                        save_path,
+                    )
+                )
 
         # Save training state only when a checkpoint is saved.
         if should_save:
@@ -437,6 +440,17 @@ class ModelCheckpointWithLossHistory(Callback):
                     f"Loss history saved to "
                     f"{self.loss_history_path}"
                 )
+
+    def save_best_model_epoch(self, epoch):
+        """Save the best model's epoch number next to the checkpoint."""
+
+        best_model_path = Path(self.filepath).parent / "best_step"
+        temp_path = best_model_path.with_suffix(".tmp")
+
+        with open(temp_path, "w", encoding="utf-8") as file:
+            file.write(f"{epoch}\n")
+
+        os.replace(temp_path, best_model_path)
 
     def get_monitor_value(self):
         """Return the monitored loss."""

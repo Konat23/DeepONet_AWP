@@ -56,8 +56,10 @@ def get_data(path):
 
 # ========== MODEL SETUP ==========
 def get_model_name(path):
-     best_step = 71500#np.load(os.path.join(path,"train_state.npz"))["best_step"]
+     with open(os.path.join(path, "best_step"), "r") as f:
+            best_step = f.read().strip()
      print(f"[INFO] Best step: {best_step}")
+     exit()
      return f"model-{best_step}.pt"
 
 def get_model_architecture(problem, config):
@@ -240,7 +242,7 @@ def main():
               raise ValueError(f"[ERROR] Results path does not exist: {RESULTS_P_PATH}")
 
 
-        model_name =get_model_name(RESULTS_P_PATH)
+        model_name =get_model_name(MODEL_P_PATH)
         print("="*100)
         print(f"[INFO] Problem type: {problem}")
         print(f"[INFO] Model checkpoint: {model_name}")
