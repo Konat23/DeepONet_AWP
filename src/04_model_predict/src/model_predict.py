@@ -9,7 +9,12 @@ import numpy as np
 from sklearn.preprocessing import MaxAbsScaler
 import sys
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))))
+
+# ========== ENVIRONMENT CONFIGURATION ==========
 os.environ["DDE_BACKEND"] = "pytorch"
+os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
+os.environ["CUDA_VISIBLE_DEVICES"] = "7"
+
 from src.utils import mean_squared_error_outlier,  quick_save, trim_to_65535_cartesian_vel, sorting_key
 from src.myclasses import FullCartesianProd, MIONetFullCartesianProd
 from src.constants import EXPERIMENT, SAMPLER, NORMALIZE_BY, DATA_NAME
@@ -30,10 +35,8 @@ RESULTS_PATH = os.path.join(OUTPUT_PATH, "experiments", EXPERIMENT)
 
 # Number of Models to test
 N_test = 100
-# ========== TF CONFIGURATION ==========
 
-os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
-os.environ["CUDA_VISIBLE_DEVICES"] = "7"
+
 import deepxde as dde
 
 # ========== DATA LOADING ==========
@@ -53,7 +56,7 @@ def get_data(path):
 
 # ========== MODEL SETUP ==========
 def get_model_name(path):
-     best_step = np.load(os.path.join(path,"train_state.npz"))["best_step"]
+     best_step = 71500#np.load(os.path.join(path,"train_state.npz"))["best_step"]
      print(f"[INFO] Best step: {best_step}")
      return f"model-{best_step}.pt"
 
