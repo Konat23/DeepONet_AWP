@@ -6,6 +6,8 @@
 **/*.ckpt.**
 **/*.png
 **/*.pdf
+**/*.log
+**/*.lock
 
 experiments/
 models/
