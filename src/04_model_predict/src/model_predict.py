@@ -59,7 +59,6 @@ def get_model_name(path):
      with open(os.path.join(path, "best_step"), "r") as f:
             best_step = f.read().strip()
      print(f"[INFO] Best step: {best_step}")
-     exit()
      return f"model-{best_step}.pt"
 
 def get_model_architecture(problem, config):
