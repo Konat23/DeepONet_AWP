@@ -128,11 +128,14 @@ def worker_iterate_data_size(
     layer_size,
     num_layers,
     n_locs,
+    random_seed,
 ):
     os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
     os.environ["CUDA_VISIBLE_DEVICES"] = str(gpu_id)
 
     import main
+
+    main.dde.config.set_random_seed(random_seed)
 
     print(
         f"\033[32m Ejecutando n_train={n_train}, "
@@ -181,6 +184,7 @@ def worker_iterate_data_size(
         n_train=n_train,
         n_points=n_points,
         n_locs=n_locs,
+        restore_checkpoint=False,
     )
 
     print(
@@ -297,6 +301,7 @@ def iterate_data_size():
     activation = "relu"
     initializer = "Glorot normal"
     dropout = 0
+    random_seed = 1234
     layer_size = 600
     num_layers = 10
 
@@ -337,6 +342,8 @@ def iterate_data_size():
             "layer_size": layer_size,
             "num_layers": num_layers,
             "dropout": dropout,
+            "random_seed": random_seed,
+            "restore_checkpoint": False,
             "n_train_list": n_train_sizes,
             "n_points_list": n_points_sizes,
         },
@@ -364,6 +371,7 @@ def iterate_data_size():
                 layer_size,
                 num_layers,
                 n_locs,
+                random_seed,
             ),
         )
         process.start()

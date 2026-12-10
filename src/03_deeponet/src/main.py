@@ -9,7 +9,7 @@ from pathlib import Path
 
 os.environ["DDE_BACKEND"] = "pytorch"
 os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
-os.environ["CUDA_VISIBLE_DEVICES"] = str(7)
+os.environ.setdefault("CUDA_VISIBLE_DEVICES", str(7))
 
 import deepxde as dde
 
@@ -148,6 +148,7 @@ def run(
     n_locs=None,
     loss_history_path="results/",
     display_every=1000,
+    restore_checkpoint=True,
 ):
     X_train, y_train, X_val, y_val, n_train, n_points, n_locs = (
         load_training_data(data_path, n_train, n_points, n_locs)
@@ -183,12 +184,16 @@ def run(
     checker = ModelCheckpointWithLossHistory(
         ckpt_path, save_better_only=False, period=save_every, monitor="test loss", loss_history_path=loshistoryfname
     )
-    restore_latest_checkpoint(
-        model,
-        checker,
-        model_path,
-        AutoRestore=AUTORESTORE,
-    )   
+    if restore_checkpoint:
+        restore_latest_checkpoint(
+            model,
+            checker,
+            model_path,
+            AutoRestore=AUTORESTORE,
+        )
+    else:
+        print("Restore checkpoint is disabled. Starting training from scratch.")
+        
     losshistory, train_state = train(
         model,
         iterations,
