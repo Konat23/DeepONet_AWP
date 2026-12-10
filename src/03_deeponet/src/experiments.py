@@ -306,12 +306,16 @@ def iterate_data_size():
     n_points_sizes = [
         int(total_n_points * fraction) for fraction in (0.25, 0.5, 1)
     ]
-    gpu_indices = [5, 6, 7]
     combinations = [
         (n_train, n_points)
         for n_train in n_train_sizes
         for n_points in n_points_sizes
     ]
+    gpu_assignment = [5] * 4 + [6] * 3 + [7] * 2
+    if len(gpu_assignment) != len(combinations):
+        raise ValueError(
+            "The GPU grouping requires exactly nine data-size experiments."
+        )
 
     experiment_dir = os.path.join(OUTPUT_DATA_PATH, "experiments", EXPERIMENT)
     write_experiment_hyperparameters(
@@ -340,7 +344,7 @@ def iterate_data_size():
 
     processes = []
     for i, (n_train, n_points) in enumerate(combinations):
-        gpu_id = gpu_indices[i % len(gpu_indices)]
+        gpu_id = gpu_assignment[i]
         process = multiprocessing.Process(
             target=worker_iterate_data_size,
             args=(
