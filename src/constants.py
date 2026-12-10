@@ -1,4 +1,4 @@
-EXPERIMENT = "V6_exp03_long_train"
+EXPERIMENT = "V7_exp01_iterate_data_size"
 SAMPLER = "sobol"
 NORMALIZE_BY = "by_all"
 DATA_NAME = "open_fwi_100"
