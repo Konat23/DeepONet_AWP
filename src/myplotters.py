@@ -1449,3 +1449,99 @@ def show_wave_propagation_movie(
         imageio.mimsave(gif_path, images_for_gif, duration=0.1)
         print(f"Saved gif to {gif_path}")
 
+def plot_loss(loss_train, loss_val, steps, loss_path, mark_train=True,mark_val=True):
+    # ------------------------
+    # Find minimum validation loss
+    # ------------------------
+    min_val_idx = np.argmin(loss_val)
+    min_val_step = steps[min_val_idx]
+    min_val_loss = loss_val[min_val_idx]
+    train_loss_at_test_step = loss_train[min_val_idx]
+
+    min_train_idx = np.argmin(loss_train)
+    min_train_step = steps[min_train_idx]
+    min_train_loss = loss_train[min_train_idx]
+    val_loss_at_train_step = loss_val[min_train_idx]
+
+    # ------------------------
+    # Plot style (journal-like)
+    # ------------------------
+    plt.rcParams.update({
+        "font.size": 12,
+        "axes.labelsize": 14,
+        "axes.titlesize": 14,
+        "legend.fontsize": 12,
+        "xtick.labelsize": 12,
+        "ytick.labelsize": 12,
+        "lines.linewidth": 2,
+    })
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+
+    # Curves
+    ax.plot(steps, loss_train, label="Training loss", color="#1f77b4")
+    ax.plot(steps, loss_val, label="Validation loss", color="#ff7f0e")
+    if mark_val:
+    # Minimum marker
+        ax.scatter(
+            min_val_step,
+            min_val_loss,
+            color="black",
+            s=60,
+            zorder=5,
+            label="Minimum validation loss"
+        )
+
+        # Annotation
+        annotation_text = (
+            f"Minimum validation loss\n"
+            f"Step: {min_val_step}\n"
+            f"Training loss: {train_loss_at_test_step:.2e}\n"
+            f"Validation loss: {min_val_loss:.2e}"
+        )
+
+        ax.annotate(
+            annotation_text,
+            xy=(min_val_step, min_val_loss),
+            xytext=(0.65, 0.35),
+            textcoords="axes fraction",
+            arrowprops=dict(arrowstyle="->", lw=1, color="gray"),
+            bbox=dict(boxstyle="round", fc="white", ec="gray", alpha=0.9)
+        )
+    if mark_train:
+        ax.scatter(
+            min_train_step,
+            min_train_loss,
+            color="green",
+            s=60,
+            zorder=5,
+            label="Minimum training loss"
+        )
+
+        # Annotation
+        annotation_text_train = (
+            f"Minimum training loss\n"
+            f"Step: {min_train_step}\n"
+            f"Training loss: {min_train_loss:.2e}\n"
+            f"Validation loss: {val_loss_at_train_step:.2e}"
+        )
+
+        ax.annotate(
+            annotation_text_train,
+            xy=(min_train_step, min_train_loss),
+            xytext=(0.65, 0.15),
+            textcoords="axes fraction",
+            arrowprops=dict(arrowstyle="->", lw=1, color="gray"),
+            bbox=dict(boxstyle="round", fc="white", ec="gray", alpha=0.9)
+        )
+    # Axes
+    ax.set_xlabel("Training step")
+    ax.set_ylabel("Mean Squared Error (MSE)")
+    ax.set_yscale("log")
+
+    # Grid and legend
+    ax.grid(True, which="both", linestyle="--", linewidth=0.5, alpha=0.6)
+    ax.legend(frameon=False)
+    plt.tight_layout()
+    #plt.savefig(os.path.join(loss_path, "losshistory.pdf"), bbox_inches="tight")
+    plt.show()
