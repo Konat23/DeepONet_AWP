@@ -111,7 +111,7 @@ def plot_traces_v_ax(
 
     return ax
 
-def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_index_2, z_index, output_file=None, delta_t=0.001, delta_h=10, n_traces=10, spread=None):
+def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_index_2, z_index, title=None, output_file=None, delta_t=0.001, delta_h=10, n_traces=10, spread=None):
     
     
     from matplotlib.gridspec import GridSpec
@@ -158,6 +158,9 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
         ncolors=num_dif_vel,
     )
     
+    if ground_truth.shape != prediction.shape:
+        raise ValueError("ground_truth and prediction must have the same dimensions.")
+
     gt1 = ground_truth[t_index_1]
     gt2 = ground_truth[t_index_2]
 
@@ -168,15 +171,32 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
     err2 = np.abs(gt2 - pred2)
     if velocity_model.shape != gt1.shape or velocity_model.shape != gt2.shape:
         raise ValueError("Dimensions of velocity_model, gt1, and gt2 must match.")
+    error_cube = np.abs(ground_truth - prediction)
+    global_metrics_text = (
+        f"Ground truth\n"
+        f"  Max: {np.max(ground_truth):.6g}\n"
+        f"  Min: {np.min(ground_truth):.6g}\n\n"
+        f"Absolute error\n"
+        f"  Mean : {np.mean(error_cube):.6g}\n"
+        f"  Max : {np.max(error_cube):.6g}"
+    )
+    frame_metrics_text = (
+        f"Frame 1 (index {t_index_1}, t={t_index_1 * delta_t:.3f} s)\n"
+        f"  Mean: {np.mean(err1):.6g}\n"
+        f"  Max: {np.max(err1):.6g}\n"
+        f"\nFrame 2 (index {t_index_2}, t={t_index_2 * delta_t:.3f} s)\n"
+        f"  Mean: {np.mean(err2):.6g}\n"
+        f"  Max: {np.max(err2):.6g}"
+    )
     spatial_extent = [0, nx * delta_h, nz * delta_h, 0]
     # -----------------------------
     # Figura y Grid
     # -----------------------------
-    fig = plt.figure(figsize=(14, 6), constrained_layout=False)
+    fig = plt.figure(figsize=(16, 6), constrained_layout=False)
 
     gs = GridSpec(
-        2, 7, figure=fig,
-        width_ratios=[1, 0.04, 1, 1, 0.04, 1, 0.04]
+        2, 8, figure=fig,
+        width_ratios=[1, 0.04, 1, 1, 0.04, 1, 0.04, 1.35]
     )
 
     # Subplots
@@ -197,6 +217,37 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
     ax13 = fig.add_subplot(gs[1, 5])
 
     cax_gray = fig.add_subplot(gs[:, 6])
+    ax_metrics = fig.add_subplot(gs[:, 7])
+    ax_metrics.axis("off")
+    ax_metrics.set_title("Metrics")
+    ax_metrics.text(
+        0.02, 0.96, "Global metrics",
+        transform=ax_metrics.transAxes,
+        va="top",
+        fontsize=9,
+        fontweight="bold",
+    )
+    ax_metrics.text(
+        0.02, 0.88, global_metrics_text,
+        transform=ax_metrics.transAxes,
+        va="top",
+        fontsize=9,
+        linespacing=1.6,
+    )
+    ax_metrics.text(
+        0.02, 0.52, "Selected-frame metrics",
+        transform=ax_metrics.transAxes,
+        va="top",
+        fontsize=9,
+        fontweight="bold",
+    )
+    ax_metrics.text(
+        0.02, 0.44, frame_metrics_text,
+        transform=ax_metrics.transAxes,
+        va="top",
+        fontsize=9,
+        linespacing=1.6,
+    )
 
     # -----------------------------
     # Límites compartidos
@@ -325,6 +376,10 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
              va='center', ha='center', fontsize=14, fontweight='bold')
     fig.text(time_label_x, 0.28, f"t = {t_index_2*delta_t:.3f} (s)", rotation=90,
              va='center', ha='center', fontsize=14, fontweight='bold')
+
+    if title:
+        fig.suptitle(title, fontsize=14, fontweight="bold", y=0.99)
+
     #save pdf
     
     plt.savefig(output_file if output_file else "wave_propagation_comparison.pdf", dpi=300, bbox_inches='tight')
