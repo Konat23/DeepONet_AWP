@@ -180,13 +180,17 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
         f"  Mean : {np.mean(error_cube):.6g}\n"
         f"  Max : {np.max(error_cube):.6g}"
     )
-    frame_metrics_text = (
-        f"Frame 1 (index {t_index_1}, t={t_index_1 * delta_t:.3f} s)\n"
-        f"  Mean: {np.mean(err1):.6g}\n"
-        f"  Max: {np.max(err1):.6g}\n"
-        f"\nFrame 2 (index {t_index_2}, t={t_index_2 * delta_t:.3f} s)\n"
-        f"  Mean: {np.mean(err2):.6g}\n"
-        f"  Max: {np.max(err2):.6g}"
+    frame1_metrics_text = (
+        f"Ground truth max: {np.max(gt1):.6g}\n"
+        f"Ground truth min: {np.min(gt1):.6g}\n"
+        f"Error max: {np.max(err1):.6g}\n"
+        f"Error mean: {np.mean(err1):.6g}"
+    )
+    frame2_metrics_text = (
+        f"Ground truth max: {np.max(gt2):.6g}\n"
+        f"Ground truth min: {np.min(gt2):.6g}\n"
+        f"Error max: {np.max(err2):.6g}\n"
+        f"Error mean: {np.mean(err2):.6g}"
     )
     spatial_extent = [0, nx * delta_h, nz * delta_h, 0]
     # -----------------------------

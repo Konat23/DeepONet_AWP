@@ -122,7 +122,7 @@ def ssim_4d(volumes1, volumes2, dynamic_range=None, win_size=7, gaussian_weights
         float: SSIM promedio sobre todos los volúmenes
     """
     if volumes1.shape != volumes2.shape:
-        raise ValueError("Los arrays deben tener las mismas dimensiones.")
+        raise ValueError(f"Los arrays deben tener las mismas dimensiones. Shapes: {volumes1.shape}, {volumes2.shape}")
 
     if len(volumes1.shape) != 4:
         raise ValueError("Se esperaban arrays 4D")
