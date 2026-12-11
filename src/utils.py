@@ -19,7 +19,12 @@ def timing(f):
         result = f(*args, **kwargs)
         te = time.time()
         elapsed = te - ts
-        print("%r took %f s\n" % (f.__name__, elapsed))
+        total_seconds = int(elapsed)
+        hours, remainder = divmod(total_seconds, 3600)
+        minutes, seconds = divmod(remainder, 60)
+        milliseconds = int((elapsed - total_seconds) * 1000)
+        print("%r took %02d:%02d:%02d.%03d (hh:mm:ss.ms)\n" %
+              (f.__name__, hours, minutes, seconds, milliseconds))
         sys.stdout.flush()
         wrapper.elapsed_time = elapsed  # Guarda el tiempo en un atributo
         return result
