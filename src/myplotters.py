@@ -246,12 +246,33 @@ def multi_plot_propagation(vel_model, ground_truth, prediction, t_index_1, t_ind
         fontweight="bold",
     )
     ax_metrics.text(
-        0.02, 0.44, frame_metrics_text,
+        0.02, 0.48, "Frame 1",
+        transform=ax_metrics.transAxes,
+        va="top",
+        fontsize=9,
+        fontweight="bold",
+    )
+    ax_metrics.text(
+        0.02, 0.44, frame1_metrics_text,
         transform=ax_metrics.transAxes,
         va="top",
         fontsize=9,
         linespacing=1.6,
     )
+    ax_metrics.text(
+            0.02, 0.28, "Frame 2",
+            transform=ax_metrics.transAxes,
+            va="top",
+            fontsize=9,
+            fontweight="bold",
+        )
+    ax_metrics.text(
+                0.02, 0.24, frame2_metrics_text,
+                transform=ax_metrics.transAxes,
+                va="top",
+                fontsize=9,
+                linespacing=1.6,
+            )
 
     # -----------------------------
     # Límites compartidos
@@ -1146,14 +1167,14 @@ def plot_t_slice(
             "Debe proporcionar ambos max_value y min_value o ninguno de los dos."
         )
 
-    fig, ax = plt.subplots(figsize=(2, 3))
+    fig, ax = plt.subplots()
 
     # T Slice (fijo t => plano x-z)
     t_slice = cube_3d[t_index, :, :]
     vmin, vmax = _get_color_limit(t_slice, center_colorbar, max_value, min_value)
     im = ax.imshow(
         t_slice,
-        aspect="auto",
+        aspect="equal",
         origin="upper",
         cmap=cmap,
         vmin=vmin,
