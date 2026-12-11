@@ -193,10 +193,17 @@ def run(
         )
     else:
         print("Restore checkpoint is disabled. Starting training from scratch.")
-        
+
+    remaining_iterations = max(iterations - model.train_state.step, 0)
+    print(
+        f"Target iterations: {iterations}. "
+        f"Current step: {model.train_state.step}. "
+        f"Remaining iterations: {remaining_iterations}"
+    )
+
     losshistory, train_state = train(
         model,
-        iterations,
+        remaining_iterations,
         checker,
         batch_size=(n_locs, n_train, batch_size),
         display_every=display_every,
