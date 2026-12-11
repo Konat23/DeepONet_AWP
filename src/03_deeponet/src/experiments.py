@@ -129,6 +129,7 @@ def worker_iterate_data_size(
     num_layers,
     n_locs,
     random_seed,
+    restore_checkpoint
 ):
     os.environ["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
     os.environ["CUDA_VISIBLE_DEVICES"] = str(gpu_id)
@@ -184,7 +185,7 @@ def worker_iterate_data_size(
         n_train=n_train,
         n_points=n_points,
         n_locs=n_locs,
-        restore_checkpoint=False,
+        restore_checkpoint=restore_checkpoint,
     )
 
     print(
@@ -304,6 +305,7 @@ def iterate_data_size():
     random_seed = 1234
     layer_size = 600
     num_layers = 10
+    restore_checkpoint = True
 
     n_train_sizes = [
         int(total_n_train * fraction) for fraction in (0.375, 0.6825, 1)
@@ -343,7 +345,7 @@ def iterate_data_size():
             "num_layers": num_layers,
             "dropout": dropout,
             "random_seed": random_seed,
-            "restore_checkpoint": False,
+            "restore_checkpoint": restore_checkpoint,
             "n_train_list": n_train_sizes,
             "n_points_list": n_points_sizes,
         },
@@ -372,6 +374,7 @@ def iterate_data_size():
                 num_layers,
                 n_locs,
                 random_seed,
+                restore_checkpoint,
             ),
         )
         process.start()
